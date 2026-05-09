@@ -1,144 +1,109 @@
-# Rathish
-const form = document.querySelector("#resumeForm");
-const fileInput = document.querySelector("#resumeFile");
-const fileTitle = document.querySelector("#fileTitle");
-const errorBox = document.querySelector("#errorBox");
-const resultsPanel = document.querySelector("#resultsPanel");
-const analyzeButton = document.querySelector("#analyzeButton");
-const aiStatus = document.querySelector("#aiStatus");
-const template = document.querySelector("#resultsTemplate");
+# Resume AI Reviewer
 
-checkHealth();
+Resume AI Reviewer is a small web application that lets a user upload a PDF resume, extracts readable text, and returns structured feedback: an overall score, profile summary, strengths, weaknesses, missing areas, improvement suggestions, detected keywords, section-wise scores, and optional job-description matching.
 
-fileInput.addEventListener("change", () => {
-  fileTitle.textContent = fileInput.files[0]?.name || "Choose a PDF resume";
-});
+## Setup
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  errorBox.textContent = "";
+```bash
+npm install
+cp .env.example .env
+npm run dev
+```
 
-  const file = fileInput.files[0];
-  if (!file) {
-    errorBox.textContent = "Please choose a PDF resume first.";
-    return;
+Open `http://localhost:3000`.
+
+To enable OpenAI analysis, set:
+
+```bash
+OPENAI_API_KEY=your_api_key
+OPENAI_MODEL=gpt-4o-mini
+```
+
+If no API key is provided, the app still works in local fallback mode using deterministic resume heuristics. That is useful for demos, but the intended AI path is OpenAI-compatible chat completion.
+
+## Architecture / Flow
+
+1. The frontend in `public/` accepts a PDF and optional job description.
+2. The Express backend receives the file through `multer` in memory.
+3. `pdf-parse` extracts readable PDF text.
+4. The server normalizes the text and validates that enough content was extracted.
+5. If `OPENAI_API_KEY` exists, the resume text and optional job description are sent to OpenAI with a strict JSON prompt.
+6. If no API key exists, a local fallback analyzer scores sections, checks keyword coverage, and returns the same response shape.
+7. The frontend renders the structured result in a readable results screen.
+
+## AI Tools / Models Used
+
+- Primary model path: OpenAI Chat Completions API.
+- Default model: `gpt-4o-mini`, configurable with `OPENAI_MODEL`.
+- Development assistance: I used an AI coding assistant to scaffold the Express route, prompt shape, response normalization, frontend rendering, and README. I manually reviewed the flow for file validation, JSON coercion, fallback behavior, and browser rendering.
+
+## Prompt Used
+
+The backend sends this prompt shape to the AI model:
+
+```text
+Analyze this resume and return a JSON object with exactly these keys:
+{
+  "overallScore": number from 0 to 100,
+  "profileSummary": "2-3 sentence candidate summary",
+  "strengths": ["specific strengths"],
+  "weaknesses": ["specific weaknesses"],
+  "missingAreas": ["missing skills, sections, metrics, or evidence"],
+  "suggestions": ["actionable resume improvement suggestions"],
+  "keywordsFound": ["important keywords found in the resume"],
+  "sectionScores": {
+    "experience": number,
+    "skills": number,
+    "education": number,
+    "projects": number,
+    "impactMetrics": number
+  },
+  "jobMatch": {
+    "score": number or null,
+    "matchedKeywords": ["keywords matching the job description"],
+    "missingKeywords": ["important job description keywords missing from the resume"]
   }
-
-  if (!file.name.toLowerCase().endsWith(".pdf")) {
-    errorBox.textContent = "Only PDF files are supported.";
-    return;
-  }
-
-  const formData = new FormData(form);
-  setLoading(true);
-
-  try {
-    const response = await fetch("/api/analyze", {
-      method: "POST",
-      body: formData
-    });
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Unable to analyze the resume.");
-    }
-
-    renderResults(data);
-  } catch (error) {
-    errorBox.textContent = error.message;
-  } finally {
-    setLoading(false);
-  }
-});
-
-async function checkHealth() {
-  try {
-    const response = await fetch("/api/health");
-    const data = await response.json();
-    aiStatus.textContent = data.aiConfigured ? "OpenAI analysis enabled" : "Local fallback mode";
-  } catch {
-    aiStatus.textContent = "Server not reachable";
-  }
 }
 
-function setLoading(isLoading) {
-  analyzeButton.disabled = isLoading;
-  analyzeButton.textContent = isLoading ? "Analyzing..." : "Analyze Resume";
-}
+Scoring should reward quantified impact, relevant skills, clear structure, recent experience, projects, and role alignment.
+Be direct but constructive. Do not invent credentials that are not present.
+```
 
-function renderResults(data) {
-  const fragment = template.content.cloneNode(true);
-  const analysis = data.analysis;
+The full runtime prompt also appends the optional job description and the extracted resume text.
 
-  fragment.querySelector("#resultFileName").textContent = data.fileName;
-  fragment.querySelector("#analysisMode").textContent = `Generated with ${analysis.analysisMode}`;
-  fragment.querySelector("#overallScore").textContent = analysis.overallScore;
-  fragment.querySelector("#profileSummary").textContent = analysis.profileSummary;
+## What Worked Well
 
-  renderList(fragment, "#strengths", analysis.strengths);
-  renderList(fragment, "#weaknesses", analysis.weaknesses);
-  renderList(fragment, "#missingAreas", analysis.missingAreas);
-  renderList(fragment, "#suggestions", analysis.suggestions);
-  renderSectionScores(fragment.querySelector("#sectionScores"), analysis.sectionScores);
-  renderChips(fragment.querySelector("#keywordsFound"), analysis.keywordsFound);
-  renderJobMatch(fragment, analysis.jobMatch);
+- Keeping the AI response as JSON made the UI predictable.
+- Adding response coercion protects the frontend from missing fields or malformed score values.
+- The local fallback makes the demo usable even when an API key is not available.
+- Optional job-description matching adds value without complicating the required flow.
 
-  resultsPanel.replaceChildren(fragment);
-}
+## Where AI Output Needed Manual Correction
 
-function renderList(root, selector, items) {
-  const list = root.querySelector(selector);
-  list.replaceChildren(...items.map((item) => {
-    const li = document.createElement("li");
-    li.textContent = item;
-    return li;
-  }));
-}
+- LLMs can overstate candidate abilities if the prompt does not warn against inventing credentials, so the prompt explicitly says not to invent facts.
+- Scores can be inconsistent across runs, so temperature is low and the backend clamps scores to `0-100`.
+- JSON output can occasionally miss fields, so the backend normalizes every response into the expected schema.
 
-function renderSectionScores(container, scores) {
-  const labels = {
-    experience: "Experience",
-    skills: "Skills",
-    education: "Education",
-    projects: "Projects",
-    impactMetrics: "Impact"
-  };
+## Assumptions Made
 
-  const rows = Object.entries(labels).map(([key, label]) => {
-    const score = scores[key] ?? 0;
-    const row = document.createElement("div");
-    row.className = "bar-row";
-    row.innerHTML = `
-      <span>${label}</span>
-      <span class="bar-track"><span class="bar-fill" style="width: ${score}%"></span></span>
-      <strong>${score}</strong>
-    `;
-    return row;
-  });
+- PDF support is enough for the assignment.
+- Uploaded files are limited to 5 MB and are processed in memory for simplicity.
+- Scanned image PDFs are out of scope unless OCR is added later.
+- The app can use OpenAI when configured, and a local fallback is acceptable for development and demos without secrets.
 
-  container.replaceChildren(...rows);
-}
+## Limitations
 
-function renderChips(container, items) {
-  if (!items.length) {
-    const empty = document.createElement("span");
-    empty.className = "mode-label";
-    empty.textContent = "None detected.";
-    container.replaceChildren(empty);
-    return;
-  }
+- No OCR for scanned PDFs.
+- No DOC/DOCX parsing.
+- No authentication or persistent upload storage.
+- Local fallback is heuristic and less nuanced than a real LLM.
+- The app does not currently export the analysis as a PDF.
 
-  container.replaceChildren(...items.map((item) => {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.textContent = item;
-    return chip;
-  }));
-}
+## Improvements With More Time
 
-function renderJobMatch(root, jobMatch) {
-  const score = root.querySelector("#jobMatchScore");
-  score.textContent = jobMatch.score === null ? "Paste a job description to calculate a match score." : `Match score: ${jobMatch.score}/100`;
-  renderChips(root.querySelector("#matchedKeywords"), jobMatch.matchedKeywords);
-  renderChips(root.querySelector("#missingKeywords"), jobMatch.missingKeywords);
-}
+- Add OCR for scanned resumes.
+- Support DOCX uploads.
+- Add downloadable PDF reports.
+- Add richer job matching with weighted skills and role seniority.
+- Store past analyses in a database.
+- Add automated tests for parsing, prompt coercion, and API error paths.
