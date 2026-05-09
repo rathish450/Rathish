@@ -1,0 +1,20 @@
+{
+  "name": "resume-ai-reviewer",
+  "version": "1.0.0",
+  "description": "Upload a resume PDF and receive AI-generated structured feedback.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.0.0",
+    "pdf-parse": "^1.1.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

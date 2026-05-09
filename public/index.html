@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume AI Reviewer</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="intro">
+        <div>
+          <p class="eyebrow">Resume AI Reviewer</p>
+          <h1>Upload a resume and get structured feedback.</h1>
+          <p class="subtext">
+            PDF parsing, AI-ready analysis, score, strengths, gaps, suggestions, keyword extraction, and optional job matching.
+          </p>
+        </div>
+        <div class="status" id="aiStatus">Checking AI mode...</div>
+      </section>
+
+      <section class="workspace">
+        <form id="resumeForm" class="upload-panel">
+          <label class="file-drop" for="resumeFile">
+            <input id="resumeFile" name="resume" type="file" accept="application/pdf,.pdf" required />
+            <span class="file-title" id="fileTitle">Choose a PDF resume</span>
+            <span class="file-note">Maximum 5 MB. Text-based PDFs work best.</span>
+          </label>
+
+          <label class="field-label" for="jobDescription">Sample job description <span>optional</span></label>
+          <textarea
+            id="jobDescription"
+            name="jobDescription"
+            rows="7"
+            placeholder="Paste a job description to calculate keyword match and missing role-specific skills."
+          ></textarea>
+
+          <button class="primary-button" type="submit" id="analyzeButton">Analyze Resume</button>
+          <p class="error" id="errorBox" role="alert"></p>
+        </form>
+
+        <section class="results-panel" id="resultsPanel" aria-live="polite">
+          <div class="empty-state">
+            <h2>Results will appear here</h2>
+            <p>Upload a resume to see score, summary, strengths, weaknesses, missing areas, and improvement suggestions.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <template id="resultsTemplate">
+      <div class="result-header">
+        <div>
+          <p class="eyebrow">Analysis</p>
+          <h2 id="resultFileName"></h2>
+          <p id="analysisMode" class="mode-label"></p>
+        </div>
+        <div class="score-ring">
+          <strong id="overallScore"></strong>
+          <span>/100</span>
+        </div>
+      </div>
+
+      <article class="summary-block">
+        <h3>Candidate Profile</h3>
+        <p id="profileSummary"></p>
+      </article>
+
+      <div class="grid two">
+        <article>
+          <h3>Strengths</h3>
+          <ul id="strengths"></ul>
+        </article>
+        <article>
+          <h3>Weaknesses</h3>
+          <ul id="weaknesses"></ul>
+        </article>
+      </div>
+
+      <div class="grid two">
+        <article>
+          <h3>Missing Areas</h3>
+          <ul id="missingAreas"></ul>
+        </article>
+        <article>
+          <h3>Improvement Suggestions</h3>
+          <ul id="suggestions"></ul>
+        </article>
+      </div>
+
+      <article>
+        <h3>Section Scores</h3>
+        <div class="score-bars" id="sectionScores"></div>
+      </article>
+
+      <article>
+        <h3>Keywords Found</h3>
+        <div class="chips" id="keywordsFound"></div>
+      </article>
+
+      <article id="jobMatchBlock">
+        <h3>Job Match</h3>
+        <p id="jobMatchScore" class="mode-label"></p>
+        <div class="grid two">
+          <div>
+            <h4>Matched Keywords</h4>
+            <div class="chips" id="matchedKeywords"></div>
+          </div>
+          <div>
+            <h4>Missing Keywords</h4>
+            <div class="chips muted" id="missingKeywords"></div>
+          </div>
+        </div>
+      </article>
+    </template>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
